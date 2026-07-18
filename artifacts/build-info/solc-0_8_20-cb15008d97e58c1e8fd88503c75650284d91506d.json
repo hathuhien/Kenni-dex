@@ -1,0 +1,46 @@
+{
+  "_format": "hh3-sol-build-info-1",
+  "id": "solc-0_8_20-cb15008d97e58c1e8fd88503c75650284d91506d",
+  "solcVersion": "0.8.20",
+  "solcLongVersion": "0.8.20+commit.a1b79de6",
+  "compilerType": "solc",
+  "userSourceNameMap": {
+    "contracts/KenniSwapV2.sol": "project/contracts/KenniSwapV2.sol"
+  },
+  "input": {
+    "language": "Solidity",
+    "settings": {
+      "evmVersion": "shanghai",
+      "optimizer": {
+        "enabled": true,
+        "runs": 200
+      },
+      "outputSelection": {
+        "*": {
+          "": [
+            "ast"
+          ],
+          "*": [
+            "abi",
+            "evm.bytecode.linkReferences",
+            "evm.bytecode.object",
+            "evm.bytecode.opcodes",
+            "evm.bytecode.sourceMap",
+            "evm.deployedBytecode.immutableReferences",
+            "evm.deployedBytecode.linkReferences",
+            "evm.deployedBytecode.object",
+            "evm.deployedBytecode.opcodes",
+            "evm.deployedBytecode.sourceMap",
+            "evm.methodIdentifiers"
+          ]
+        }
+      },
+      "remappings": []
+    },
+    "sources": {
+      "project/contracts/KenniSwapV2.sol": {
+        "content": "// SPDX-License-Identifier: MIT\npragma solidity 0.8.20;\n\ninterface IERC20 {\n    function transfer(address to, uint256 value) external returns (bool);\n    function transferFrom(address from, address to, uint256 value) external returns (bool);\n    function balanceOf(address account) external view returns (uint256);\n}\n\ninterface IMintable {\n    function mint(address to, uint256 amount) external;\n}\n\n/// @title KenniSwapV2 - Fixed-rate swap engine for Kenniswap on Arc Testnet\n/// @notice Swaps supported tokens at fixed USD-based rates. Real on-chain transfers.\n/// @dev Output tokens are paid from the contract's own balance when available;\n///      if the balance is insufficient and the token is mintable (e.g. KENNI),\n///      the contract mints the shortfall. This supports both official Circle\n///      tokens (USDC/EURC/USYC, balance-funded) and the native KENNI token (mintable).\ncontract KenniSwapV2 {\n    address public owner;\n\n    mapping(address => uint256) public tokenPriceUSD; // price scaled by 1e18\n    mapping(address => uint8) public tokenDecimals;\n    mapping(address => bool) public mintable; // true for KENNI-style tokens\n\n    event Swap(\n        address indexed user,\n        address indexed tokenIn,\n        address indexed tokenOut,\n        uint256 amountIn,\n        uint256 amountOut\n    );\n    event PriceSet(address indexed token, uint256 priceUSD, uint8 decimals, bool mintable);\n\n    modifier onlyOwner() {\n        require(msg.sender == owner, \"NOT_OWNER\");\n        _;\n    }\n\n    constructor() {\n        owner = msg.sender;\n    }\n\n    function setTokenPrice(address token, uint256 priceUSD, uint8 decimals_, bool mintable_) external onlyOwner {\n        tokenPriceUSD[token] = priceUSD;\n        tokenDecimals[token] = decimals_;\n        mintable[token] = mintable_;\n        emit PriceSet(token, priceUSD, decimals_, mintable_);\n    }\n\n    function getAmountOut(address tokenIn, address tokenOut, uint256 amountIn) public view returns (uint256 amountOut) {\n        uint256 priceIn = tokenPriceUSD[tokenIn];\n        uint256 priceOut = tokenPriceUSD[tokenOut];\n        require(priceIn > 0 && priceOut > 0, \"TOKEN_NOT_SUPPORTED\");\n        uint8 decIn = tokenDecimals[tokenIn];\n        uint8 decOut = tokenDecimals[tokenOut];\n        amountOut = (amountIn * priceIn * (10 ** decOut)) / (priceOut * (10 ** decIn));\n    }\n\n    function swap(\n        address tokenIn,\n        address tokenOut,\n        uint256 amountIn,\n        uint256 minAmountOut,\n        address to,\n        uint256 deadline\n    ) external returns (uint256 amountOut) {\n        require(block.timestamp <= deadline, \"EXPIRED\");\n        require(tokenIn != tokenOut, \"SAME_TOKEN\");\n\n        amountOut = getAmountOut(tokenIn, tokenOut, amountIn);\n        require(amountOut >= minAmountOut, \"INSUFFICIENT_OUTPUT\");\n        require(amountOut > 0, \"ZERO_OUTPUT\");\n\n        // Pull input tokens from the user\n        require(IERC20(tokenIn).transferFrom(msg.sender, address(this), amountIn), \"TRANSFER_IN_FAILED\");\n\n        // Pay output: prefer existing balance, else mint if allowed\n        uint256 bal = IERC20(tokenOut).balanceOf(address(this));\n        if (bal >= amountOut) {\n            require(IERC20(tokenOut).transfer(to, amountOut), \"TRANSFER_OUT_FAILED\");\n        } else {\n            require(mintable[tokenOut], \"INSUFFICIENT_LIQUIDITY\");\n            IMintable(tokenOut).mint(to, amountOut);\n        }\n\n        emit Swap(msg.sender, tokenIn, tokenOut, amountIn, amountOut);\n    }\n\n    function withdraw(address token, uint256 amount) external onlyOwner {\n        require(IERC20(token).transfer(owner, amount), \"WITHDRAW_FAILED\");\n    }\n\n    receive() external payable {}\n}\n"
+      }
+    }
+  }
+}

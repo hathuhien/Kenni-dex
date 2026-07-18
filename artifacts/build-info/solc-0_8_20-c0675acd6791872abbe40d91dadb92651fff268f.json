@@ -1,0 +1,46 @@
+{
+  "_format": "hh3-sol-build-info-1",
+  "id": "solc-0_8_20-c0675acd6791872abbe40d91dadb92651fff268f",
+  "solcVersion": "0.8.20",
+  "solcLongVersion": "0.8.20+commit.a1b79de6",
+  "compilerType": "solc",
+  "userSourceNameMap": {
+    "contracts/KenniToken.sol": "project/contracts/KenniToken.sol"
+  },
+  "input": {
+    "language": "Solidity",
+    "settings": {
+      "evmVersion": "shanghai",
+      "optimizer": {
+        "enabled": true,
+        "runs": 200
+      },
+      "outputSelection": {
+        "*": {
+          "": [
+            "ast"
+          ],
+          "*": [
+            "abi",
+            "evm.bytecode.linkReferences",
+            "evm.bytecode.object",
+            "evm.bytecode.opcodes",
+            "evm.bytecode.sourceMap",
+            "evm.deployedBytecode.immutableReferences",
+            "evm.deployedBytecode.linkReferences",
+            "evm.deployedBytecode.object",
+            "evm.deployedBytecode.opcodes",
+            "evm.deployedBytecode.sourceMap",
+            "evm.methodIdentifiers"
+          ]
+        }
+      },
+      "remappings": []
+    },
+    "sources": {
+      "project/contracts/KenniToken.sol": {
+        "content": "// SPDX-License-Identifier: MIT\npragma solidity 0.8.20;\n\n/**\n * @title KenniToken\n * @notice Official utility token of the Kenniswap DEX on Arc Testnet.\n * @dev Self-contained ERC20 implementation with a public faucet-style mint\n *      so anyone can claim test KENNI and trade it on Kenniswap.\n */\ncontract KenniToken {\n    string public constant name = \"Kenniswap Token\";\n    string public constant symbol = \"KENNI\";\n    uint8 public constant decimals = 18;\n\n    uint256 public totalSupply;\n    address public owner;\n\n    mapping(address => uint256) public balanceOf;\n    mapping(address => mapping(address => uint256)) public allowance;\n\n    event Transfer(address indexed from, address indexed to, uint256 value);\n    event Approval(address indexed owner, address indexed spender, uint256 value);\n    event Mint(address indexed to, uint256 value);\n\n    constructor() {\n        owner = msg.sender;\n        // Initial supply minted to deployer (10,000,000 KENNI)\n        _mint(msg.sender, 10_000_000 * 10 ** 18);\n    }\n\n    function transfer(address to, uint256 value) external returns (bool) {\n        _transfer(msg.sender, to, value);\n        return true;\n    }\n\n    function approve(address spender, uint256 value) external returns (bool) {\n        allowance[msg.sender][spender] = value;\n        emit Approval(msg.sender, spender, value);\n        return true;\n    }\n\n    function transferFrom(address from, address to, uint256 value) external returns (bool) {\n        uint256 allowed = allowance[from][msg.sender];\n        require(allowed >= value, \"KENNI: insufficient allowance\");\n        if (allowed != type(uint256).max) {\n            allowance[from][msg.sender] = allowed - value;\n        }\n        _transfer(from, to, value);\n        return true;\n    }\n\n    /**\n     * @notice Public mint (test faucet). Anyone can mint KENNI to trade on Kenniswap.\n     * @param to Recipient of the newly minted tokens.\n     * @param amount Amount to mint (in wei, 18 decimals).\n     */\n    function mint(address to, uint256 amount) external {\n        _mint(to, amount);\n    }\n\n    function _transfer(address from, address to, uint256 value) internal {\n        require(to != address(0), \"KENNI: transfer to zero address\");\n        uint256 bal = balanceOf[from];\n        require(bal >= value, \"KENNI: insufficient balance\");\n        unchecked {\n            balanceOf[from] = bal - value;\n            balanceOf[to] += value;\n        }\n        emit Transfer(from, to, value);\n    }\n\n    function _mint(address to, uint256 amount) internal {\n        require(to != address(0), \"KENNI: mint to zero address\");\n        totalSupply += amount;\n        unchecked {\n            balanceOf[to] += amount;\n        }\n        emit Transfer(address(0), to, amount);\n        emit Mint(to, amount);\n    }\n}\n"
+      }
+    }
+  }
+}
